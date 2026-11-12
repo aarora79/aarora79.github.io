@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e-means: k-means in a tenth of the passes</title>
+<style>
+  :root {
+    --bg: #fffdf5; --surface: #ffffff; --ink: #1d2b2a; --muted: #52615f;
+    --teal: #0f766e; --teal-soft: #e0f2ef; --yellow: #f5c518; --yellow-soft: #fff6cc;
+    --line: #e4e0d0; --code: #f3f1e8; --zebra: #faf8ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10191a; --surface: #172224; --ink: #e8efee; --muted: #9fb2b0;
+      --teal: #4fd1c1; --teal-soft: #173a38; --yellow: #f5c518; --yellow-soft: #3a3312;
+      --line: #2a3a3b; --code: #1f2c2e; --zebra: #13201f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { border-left: 6px solid var(--yellow); padding: 4px 0 4px 16px; margin-bottom: 28px; }
+  h1 { margin: 0; font-size: 1.9rem; color: var(--teal); }
+  .sub { color: var(--muted); margin: 4px 0 0; }
+  h2 { font-size: 1.25rem; color: var(--teal); margin: 36px 0 10px;
+    padding-bottom: 6px; border-bottom: 2px solid var(--yellow); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  a { color: var(--teal); }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; overflow-x: auto; font-size: .85rem; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--teal);
+    border-radius: 8px; padding: 12px 14px; }
+  .card.accent { border-top-color: var(--yellow); }
+  .card h3 { margin-top: 0; }
+  .card p { margin: 0; }
+  .callout { background: var(--yellow-soft); border-left: 4px solid var(--yellow);
+    padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { background: var(--teal-soft); }
+  thead th { position: sticky; top: 0; z-index: 1; border-bottom: 2px solid var(--yellow); }
+  tbody tr:nth-child(even) { background: var(--zebra); }
+  tbody tr:hover { background: var(--teal-soft); }
+  .scroll { overflow-x: auto; }
+  ol.flow li, ul li { margin: 4px 0; }
+  .figwrap { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    padding: 18px; margin: 14px 0; }
+  .figwrap svg { width: 100%; height: auto; display: block; }
+  figcaption { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+  .diag-label { fill: var(--muted); font: 600 13px "Segoe UI", Roboto, sans-serif; }
+  .diag-ink { fill: var(--ink); font-family: "Segoe UI", Roboto, sans-serif; }
+  footer { margin-top: 40px; color: var(--muted); font-size: .85rem; }
+  @media print { body { background: #fff; } main { padding: 0; } h2 { break-after: avoid; }
+    .card, .figwrap { break-inside: avoid; } thead th { position: static; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>e-means: k-means in a tenth of the passes</h1>
+  <p class="sub">One Meta FAIR paper, explained · 100 level · November 2026</p>
+</header>
+
+<h2>What the paper is about</h2>
+<p>k-means is one of the oldest clustering methods still in daily use. You give it a pile of vectors and a number <i>k</i>, and it finds <i>k</i> centre points, called centroids, so that every vector sits close to its nearest one. The score is the mean squared distance from each vector to its centroid, and lower is better. Vector databases use k-means to split an index into buckets, compression schemes use it to build codebooks, and data teams use it to sort and deduplicate training sets.</p>
+<p>The standard method is Lloyd's algorithm from 1982. Each round, it reads every vector, assigns each one to its nearest centroid, and moves every centroid to the exact average of its vectors. One round is one pass over the data, or one epoch. Faiss, Meta's vector search library, runs 25 by default. On a billion vectors, each pass is expensive.</p>
+<p>The e-means paper keeps the k-means goal and changes how the centroids move. It updates them from small batches of vectors, using a running average that forgets old batches. With a few extra pieces and two formulas that pick the settings, it beats Lloyd's 25-pass result in about two passes.</p>
+
+<div class="cards">
+  <div class="card"><h3>Lloyd's k-means</h3><p>Reads all the data every round and sets each centroid to the exact mean of its points. Reliable, slow on large data, and it can settle into a poor layout and never leave.</p></div>
+  <div class="card"><h3>Mini-batch k-means</h3><p>Updates centroids from small batches. Prior versions got fast early progress and ended with a worse score than Lloyd, and each new dataset needed its settings tuned by hand.</p></div>
+  <div class="card accent"><h3>e-means</h3><p>Mini-batches with a forgetting running average, a shrinking step size, a better fix for empty clusters, and formulas that set the batch size and step. It ends with a lower score than Lloyd and needs no tuning.</p></div>
+</div>
+
+<div class="callout">
+  <b>Status:</b> arXiv preprint 2611.09501, posted 6 November 2026, by seven authors from FAIR at Meta and École Nationale des Ponts et Chaussées, including Matthijs Douze and Hervé Jégou of Faiss. The code ships inside Faiss as <code>faiss/contrib/e_means</code>. All results below come from the authors' own runs.
+</div>
+
+<h2>The core idea: a running average that forgets</h2>
+<p>For each cluster, e-means keeps two numbers: a running count of the vectors assigned to it, and a running sum of those vectors. The centroid is the sum divided by the count. When a batch arrives, e-means assigns each of its vectors to the nearest centroid, then blends each cluster's count and sum toward what this batch contributed:</p>
+<pre><code>count_j  &larr;  (1 - &alpha;) &middot; count_j  +  &alpha; &middot; (vectors in this batch assigned to j)
+sum_j    &larr;  (1 - &alpha;) &middot; sum_j    +  &alpha; &middot; (their sum)
+centroid_j  =  sum_j / count_j</code></pre>
+<p>The step size &alpha; sets how far each batch pulls the centroid. Every batch shrinks the weight of all earlier batches by a factor of (1 - &alpha;), so a centroid follows recent assignments and lets go of ones made back when the centroids sat somewhere else. Lloyd's method is the special case where the batch is the whole dataset and &alpha; is 1.</p>
+<p>The rule itself is not new. Image and audio models that learn a codebook (VQ-VAEs and neural audio codecs) have used it since 2017, with &alpha; treated as a fixed constant inherited from earlier work. Those models cluster a moving target, so nobody had compared the rule against Lloyd on a fixed dataset. The paper's contribution is to aim this rule at plain k-means, add the pieces that make it beat Lloyd there, and work out how to set it.</p>
+
+<div class="figwrap">
+<svg viewBox="0 0 820 330" role="img" aria-label="Two loops compared. Lloyd: read all n vectors, assign each to its nearest centroid, set each centroid to the exact mean, repeat for 25 passes. e-means: take a batch of B vectors, assign them, blend each cluster's running count and sum by step alpha, and every five batches split a large cluster to refill any empty one; it matches Lloyd's 25-pass score in 1.4 to 2.6 passes.">
+  <defs>
+    <marker id="arw" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 z" fill="#7c8c8a"/>
+    </marker>
+  </defs>
+
+  <text x="20" y="28" fill="var(--teal)" font-size="16" font-weight="700" font-family="Segoe UI, Roboto, sans-serif">Lloyd's k-means</text>
+  <text x="800" y="28" text-anchor="end" class="diag-label">25 passes over the data</text>
+
+  <rect x="20" y="44" width="230" height="70" rx="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="135" y="74" text-anchor="middle" class="diag-ink" font-size="16" font-weight="600">Read all n vectors</text>
+  <text x="135" y="96" text-anchor="middle" class="diag-ink" font-size="12.5">the whole dataset, every round</text>
+  <line x1="250" y1="79" x2="290" y2="79" stroke="#7c8c8a" stroke-width="2" marker-end="url(#arw)"/>
+
+  <rect x="294" y="44" width="230" height="70" rx="12" fill="#0f766e"/>
+  <text x="409" y="74" text-anchor="middle" fill="#fbf8ee" font-size="16" font-weight="700" font-family="Segoe UI, Roboto, sans-serif">Assign</text>
+  <text x="409" y="96" text-anchor="middle" fill="#cde7e3" font-size="12.5" font-family="Segoe UI, Roboto, sans-serif">each vector to its nearest centroid</text>
+  <line x1="524" y1="79" x2="564" y2="79" stroke="#7c8c8a" stroke-width="2" marker-end="url(#arw)"/>
+
+  <rect x="568" y="44" width="232" height="70" rx="12" fill="#0f766e"/>
+  <text x="684" y="74" text-anchor="middle" fill="#fbf8ee" font-size="16" font-weight="700" font-family="Segoe UI, Roboto, sans-serif">Exact mean</text>
+  <text x="684" y="96" text-anchor="middle" fill="#cde7e3" font-size="12.5" font-family="Segoe UI, Roboto, sans-serif">centroid jumps to its points' average</text>
+  <path d="M684,114 C684,140 135,140 135,118" fill="none" stroke="#7c8c8a" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arw)"/>
+
+  <text x="20" y="190" fill="var(--teal)" font-size="16" font-weight="700" font-family="Segoe UI, Roboto, sans-serif">e-means</text>
+  <text x="800" y="190" text-anchor="end" class="diag-label">1.4 to 2.6 passes to match Lloyd at 25</text>
+
+  <rect x="20" y="206" width="180" height="70" rx="12" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.5"/>
+  <text x="110" y="236" text-anchor="middle" class="diag-ink" font-size="16" font-weight="600">Take a batch</text>
+  <text x="110" y="258" text-anchor="middle" class="diag-ink" font-size="12.5">B vectors, set by formula</text>
+  <line x1="200" y1="241" x2="226" y2="241" stroke="#7c8c8a" stroke-width="2" marker-end="url(#arw)"/>
+
+  <rect x="230" y="206" width="180" height="70" rx="12" fill="#0f766e"/>
+  <text x="320" y="236" text-anchor="middle" fill="#fbf8ee" font-size="16" font-weight="700" font-family="Segoe UI, Roboto, sans-serif">Assign</text>
+  <text x="320" y="258" text-anchor="middle" fill="#cde7e3" font-size="12.5" font-family="Segoe UI, Roboto, sans-serif">batch vectors only</text>
+  <line x1="410" y1="241" x2="436" y2="241" stroke="#7c8c8a" stroke-width="2" marker-end="url(#arw)"/>
+
+  <rect x="440" y="206" width="170" height="70" rx="12" fill="#f5c518"/>
+  <text x="525" y="236" text-anchor="middle" fill="#10302e" font-size="16" font-weight="700" font-family="Segoe UI, Roboto, sans-serif">Blend by &#945;</text>
+  <text x="525" y="258" text-anchor="middle" fill="#10302e" font-size="12.5" font-family="Segoe UI, Roboto, sans-serif">old batches fade out</text>
+  <line x1="610" y1="241" x2="636" y2="241" stroke="#7c8c8a" stroke-width="2" marker-end="url(#arw)"/>
+
+  <rect x="640" y="206" width="160" height="70" rx="12" fill="var(--surface)" stroke="#f5c518" stroke-width="2"/>
+  <text x="720" y="236" text-anchor="middle" class="diag-ink" font-size="15" font-weight="700">Revive</text>
+  <text x="720" y="258" text-anchor="middle" class="diag-ink" font-size="12.5">every 5 batches</text>
+  <path d="M720,276 C720,312 110,312 110,280" fill="none" stroke="#7c8c8a" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arw)"/>
+  <text x="415" y="322" text-anchor="middle" class="diag-label">&#945; shrinks on a cosine curve, to a tenth of its start by the last batch</text>
+</svg>
+<figcaption>Both loops spend most of their compute on the assign step, so one pass costs about the same in each. e-means wins by needing fewer passes: it moves the centroids after every batch, so it moves them many times per pass where Lloyd moves them once.</figcaption>
+</div>
+
+<h2>The pieces that make it work</h2>
+<p>The plain running average is not enough to beat Lloyd. The paper adds five pieces and measures each one by removing it (Table 1: the DEEP dataset, 1 million vectors, 16,384 clusters, 3 passes, median of 30 seeds).</p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>Piece</th><th>What it does</th><th>Test score without it</th></tr></thead>
+  <tbody>
+    <tr><td><b>Empty-cluster revival</b></td><td>Every five batches, any cluster whose count falls below a tenth of the average gets refilled. e-means picks a large cluster at random, weighted by size, and splits its centroid into two nudged copies that share its count.</td><td>2.24% worse with no revival. 1.15% worse when the empty slot gets a random batch vector instead, the fix most VQ-VAEs use</td></tr>
+    <tr><td><b>Cosine schedule</b></td><td>The step &alpha; starts high so centroids move fast, then falls along a cosine curve to a tenth of its starting value, so they settle.</td><td>Train score 0.26% worse, test score 0.06% better in this setting. The appendix shows it helps both on most datasets</td></tr>
+    <tr><td><b>Last-pass mean</b></td><td>e-means records each vector's assignment in the final pass and sets each centroid to the exact mean of those vectors. It reuses work already done, so it costs almost nothing.</td><td>0.02% worse. It matters most when each cluster has few vectors</td></tr>
+    <tr><td><b>Slow running average</b></td><td>An optional second set of running averages with a much slower fade. Use it instead of the last-pass mean when new vectors matter more than the training set.</td><td>Used in place of the last-pass mean, it cut the test score by 0.08% and raised the train score by 0.14%</td></tr>
+    <tr><td><b>Two settings formulas</b></td><td>Set the batch size and starting step from the dataset size, the cluster count and the pass budget. Covered in the next section.</td><td>Without them you are back to tuning by hand</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Empty clusters are the biggest single cost. A cluster that stops winning vectors keeps its centroid and never gets another assignment, so one of your <i>k</i> slots goes to waste. With revival off, 26.3% of the 16,384 clusters on DEEP ended up empty. Refilling from a random batch vector left 14.3% empty. The split rule left 0.3%.</p>
+<p>Seeding the centroids with k-means++, the standard careful start, improved the 3-pass test score by 0.11%. k-means++ picks seeds one at a time, so it is slow to run, and the authors found it cheaper to start from random vectors and train a little longer.</p>
+
+<h2>No tuning: two formulas set the knobs</h2>
+<p>Earlier mini-batch methods stalled on one question: what batch size and step size should you use on a new dataset? Pick a step too small and the centroids barely move. Pick one too large and they bounce around. A batch that is too big throws away the speed advantage, and past a threshold the score drops fast.</p>
+<p>The authors ran 75,000 training runs on one dataset (DEEP, image descriptors), across 100,000 to 100 million vectors and 256 to 65,536 clusters. They fitted two power laws to the best settings:</p>
+<pre><code>batch size   B  = 0.035 &middot; k^0.13 &middot; n^0.88 &middot; T^0.81          (rounded to a power of 2, at most n)
+first step   &alpha;0 = min(0.824 &middot; k^-0.46 &middot; B^0.90 &middot; n^-0.45 &middot; T^-0.11, 1)
+
+n = number of vectors,  k = number of clusters,  T = number of passes</code></pre>
+<p>Above 2 million vectors, e-means divides <i>B</i> by 8, because smaller batches gave the same speed there. The batch formula targets the largest batch whose score stays within 0.2% of the best, since larger batches run faster on a GPU.</p>
+<p>The laws read as common sense. More clusters means each one sees fewer vectors per batch, so take smaller steps. A bigger batch averages more vectors, so you can trust it with a bigger step. More passes buys room for bigger batches. As a worked example, which I computed from the paper's coefficients: 1 million vectors, 16,384 clusters and 5 passes give a batch of 65,536 and a first step of about 0.34.</p>
+<p>The laws carried over to datasets they never saw. On SIFT, SPACEV and two text-embedding datasets, following the laws instead of the best settings from a full sweep cost a median of 0.07% (step law) and 0.19% (batch law) in score.</p>
+
+<h2>What happened</h2>
+<p>The main yardstick is Lloyd's score after 25 passes, the Faiss default. The question is how many passes e-means needs to beat it, and how much wall-clock time that saves on an H100 GPU against Flash-KMeans, the fastest GPU k-means the authors found.</p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>Vectors</th><th>Clusters</th><th>Passes to beat Flash-KMeans at 25</th><th>Wall-clock speedup</th></tr></thead>
+  <tbody>
+    <tr><td>1 million</td><td>16,384</td><td>1.4 to 2.4</td><td>9.5&times; to 12.9&times;</td></tr>
+    <tr><td>10 million</td><td>65,536</td><td>1.4 to 2.0</td><td>19.2&times; to 27.8&times;</td></tr>
+    <tr><td>100 million</td><td>262,144</td><td>1.4 to 2.6</td><td>19.9&times; to 35.9&times;</td></tr>
+    <tr><td>1 billion</td><td>1,048,576</td><td>1.4 to 2.0</td><td>21.2&times; to 45.5&times;</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="sub">Ranges across four datasets (DEEP, DINO10B, SPACEV, SimSearchNet++), from the paper's Table 4. One GPU up to 100 million vectors, eight GPUs at 1 billion.</p>
+
+<p>The speedup grows with dataset size. Part of it comes from the authors' GPU kernels, which compute distances in low precision (BF16, FP8, INT8) and keep only the nearest centroid for each vector instead of the full distance table.</p>
+<p>The result held on eleven embedding datasets from the VIBE benchmark, covering text, code, images and faces with 200 to 3,072 dimensions. e-means needed 1.6 to 2.6 passes to beat Lloyd at 25. That was 8&times; to 22.8&times; faster than Flash-KMeans on one GPU, and 9&times; to 15&times; faster than Faiss on a 64-core CPU (Table 11). The project page quotes the pass range as 1.6 to 2.4, but the table lists 2.6 for GooAQ.</p>
+
+<h3>Billions of vectors</h3>
+<p>The authors also built DINO10B, a new dataset of 10 billion image embeddings from DINO, each with 1,024 numbers. At that size, comparing every vector with millions of centroids gets too costly, so e-means can index the centroids themselves (an IVF index) and check only the nearest few buckets. Table 3 shows the GPU hours needed to reach Lloyd's 25-pass score:</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>Vectors</th><th>Clusters</th><th>Exact search</th><th>Indexed centroids</th></tr></thead>
+  <tbody>
+    <tr><td>100 million</td><td>262,144</td><td>0.028 hours</td><td>0.030 hours</td></tr>
+    <tr><td>1 billion</td><td>2.1 million</td><td>4.56 hours</td><td>1.05 hours</td></tr>
+    <tr><td>10 billion</td><td>16.8 million (2<sup>24</sup>)</td><td>779 hours</td><td>22.8 hours</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Splitting 10 billion vectors into 16.8 million clusters took less than one GPU-day.</p>
+
+<h3>Why it ends lower, not only faster</h3>
+<p>Run Lloyd to the end, until its score stops changing, and it still finishes above e-means. Over 40 seeds on three datasets (Figure 5), e-means after 25 passes from random seeds beat Lloyd from random seeds and Lloyd seeded with k-means++.</p>
+<p>Lloyd only ever lowers its score, so once it settles into a poor layout it stays there. The project page shows this on four small 2D toy sets, each run from 200 random starts:</p>
+<ul>
+  <li>With two blobs of very different sizes and 8 clusters, Lloyd puts two centroids on the small blob and stays stuck on 26% of starts. e-means stays stuck on 3.5%.</li>
+  <li>On a 3&times;3 grid of blobs with heavier corners, Lloyd leaves the centre blob empty and ends more than 1% worse on 43% of starts, against 4% for e-means.</li>
+  <li>When four blobs surround a heavier centre blob, Lloyd strands a centroid in a gap on 15.5% of starts, and e-means never does.</li>
+  <li>For five blobs in a line, Lloyd leaves a middle blob empty on 46% of starts, and e-means never does.</li>
+</ul>
+<p>The authors' explanation is that small batches make noisier updates, and the noise shakes centroids out of poor layouts. In two of the toy sets, e-means starts in the same trap as Lloyd and climbs out of it during training.</p>
+
+<h2>Trying it</h2>
+<p>e-means ships inside Faiss. The CPU build of Faiss runs it on NumPy arrays, and the GPU path goes through PyTorch with Triton or CuTe kernels. You pass only the dimension and the cluster count, and the formulas pick the rest. The default budget is 5 passes.</p>
+<pre><code>from faiss.contrib.e_means import NumpyEmeans
+
+em = NumpyEmeans(d, k)              # d dimensions, k clusters
+centroids, labels = em.train(x)     # x: float32 array of shape (n, d)
+
+# On a GPU, pass a PyTorch tensor to Emeans instead:
+# from faiss.contrib.e_means import Emeans
+# em = Emeans(d, k, nepochs=3)
+# centroids, labels = em.train(x_gpu)</code></pre>
+<p>The <a href="https://github.com/facebookresearch/faiss/tree/main/contrib/e_means">Faiss README</a> lists the install steps for each backend and the overrides for batch size and step, and the project page has a <a href="https://e-means.github.io/playground.html">browser demo</a>.</p>
+
+<h3>Where I expect it to land</h3>
+<p>This part is my reading, not a claim in the paper. Most vector search systems build their index by running k-means over a sample of the embeddings, and that step often decides how long a rebuild takes. A drop-in replacement that needs a tenth of the passes, with no new settings to tune, could shorten rebuilds and let teams train on far more of their data. Faiss is the library many of those systems already call.</p>
+
+<h2>Limits and what to check</h2>
+<div class="cards">
+  <div class="card"><h3>Tuned for many dimensions</h3><p>The authors fitted the formulas on 96-dimension data and say they are not optimal on very low-dimensional or tiny datasets. The Faiss code switches to smaller batches at 16 dimensions or fewer and turns revival off at 2.</p></div>
+  <div class="card"><h3>One dataset for the fit</h3><p>Both formulas come from DEEP alone. They held up on the other datasets tested, but a dataset with an odd shape could still need hand settings.</p></div>
+  <div class="card accent"><h3>k-means++ narrows the gap</h3><p>Against Flash-KMeans seeded with k-means++, 3 passes of e-means do not always win. At 5 passes e-means wins all 8 setups in Table 5, by 0.06% to 0.33%.</p></div>
+  <div class="card accent"><h3>Scores, not end tasks</h3><p>The paper measures clustering error on held-out vectors. It does not measure what a lower error does to search recall or to a downstream model.</p></div>
+  <div class="card"><h3>The authors ran every baseline</h3><p>The authors set up Faiss, Flash-KMeans, cuML and SuperKMeans themselves (Appendix C) and wrote the e-means GPU kernels. The reproduction scripts sit in Faiss under <code>benchs/e_means</code>.</p></div>
+</div>
+
+<h2>Further reading</h2>
+<ul>
+  <li><a href="https://arxiv.org/abs/2611.09501">e-means: outperforming k-means (in one-tenth the epochs)</a>: the full paper. Algorithm 1 holds the whole method, Table 2 the formula coefficients, and Appendix H the revival rule.</li>
+  <li><a href="https://e-means.github.io/">e-means.github.io</a>: the project page, with animated versions of the toy examples.</li>
+  <li><a href="https://github.com/facebookresearch/faiss/tree/main/contrib/e_means">faiss/contrib/e_means</a>: the code, install steps and parameter reference.</li>
+  <li><a href="https://e-means.github.io/playground.html">Browser playground</a>: run e-means and Lloyd side by side in the browser.</li>
+</ul>
+
+<footer>Prepared by Amit Arora, Principal Solutions Architect – AI/ML, AWS.</footer>
+</main>
+</body>
+</html>
