@@ -207,6 +207,44 @@
     font-weight: 500;
   }
 
+  /* ---------- Explainers: search + progressive reveal ---------- */
+
+  .searchbar {
+    margin-bottom: 16px;
+  }
+
+  .searchbar input {
+    width: 100%;
+    max-width: 420px;
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    outline: none;
+  }
+
+  .searchbar input:focus { border-color: var(--accent); }
+  .searchbar input::placeholder { color: var(--muted); }
+
+  .card.is-hidden { display: none; }
+
+  #more-explainers {
+    display: inline-block;
+    margin-top: 16px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  #no-matches {
+    color: var(--muted);
+    font-size: 0.9rem;
+    padding: 6px 2px;
+  }
+
   /* ---------- Footer ---------- */
 
   footer {
@@ -300,55 +338,34 @@
   <!-- =========================================================
        EXPLAINERS  ·  standalone HTML pages, one folder each
        under explainers/. Drop in a self-contained .html as
-       explainers/<name>/index.html and add a card here.
+       explainers/<name>/index.html and add a card here, AT THE
+       TOP of the grid (newest first). The script at the bottom
+       of the page shows six cards and reveals six more per
+       click of the More link; the search box filters them all.
        ========================================================= -->
   <section id="explainers">
     <h2>Explainers</h2>
     <p class="section-lede">Long form pieces and infographics, each one a page of its own.</p>
 
-    <div class="cards">
-      <a class="card" href="/explainers/jev/">
-        <h3>Jev: a model that decides instead of writing<span class="tag">explainer</span></h3>
+    <div class="searchbar">
+      <input type="search" id="explainer-search" placeholder="Search the explainers..."
+             aria-label="Search the explainers">
+    </div>
+
+    <div class="cards" id="explainer-cards">
+      <a class="card" href="/explainers/agent-control-planes/poster/">
+        <h3>Locking down AI agents: poster<span class="tag">infographic</span></h3>
         <p>
-          How a typed, sub-second classification model works, where it breaks, and a
-          script you can run against your own files. Sep 2026.
+          Identity, policy, and guardrails on two print pages: composite identity and
+          OBO on the front, rails and the attack matrix on the back. Nov 2026.
         </p>
       </a>
 
-      <a class="card" href="/explainers/jev/poster/">
-        <h3>Jev poster<span class="tag">infographic</span></h3>
-        <p>Two page print poster version of the same material.</p>
-      </a>
-
-      <a class="card" href="/explainers/costing-an-ai-powered-sql-filter/">
-        <h3>Costing an AI-powered SQL filter<span class="tag">explainer</span></h3>
+      <a class="card" href="/explainers/e-means/">
+        <h3>e-means: k-means in a tenth of the passes<span class="tag">explainer</span></h3>
         <p>
-          How the roofline model predicts the latency of an LLM-backed SQL filter from
-          FLOPs, bytes and GPU limits, with no profiling run. Oct 2026.
-        </p>
-      </a>
-
-      <a class="card" href="/explainers/agentic-ai-bookmarks-2026/">
-        <h3>Agentic AI bookmarks, 2026<span class="tag">reading list</span></h3>
-        <p>
-          94 posts on agents, harnesses, cost and context, each read and summarized,
-          searchable and filterable by tag. Oct 2026.
-        </p>
-      </a>
-
-      <a class="card" href="/explainers/on-ai/">
-        <h3>On AI: three ideas that are informing my thinking<span class="tag">explainer</span></h3>
-        <p>
-          Deutsch on an infinite frontier, Kapoor and Narayanan on normal technology,
-          Tao on one shared space, each checked against my own work. Oct 2026.
-        </p>
-      </a>
-
-      <a class="card" href="/explainers/self-improving-agent-harnesses/">
-        <h3>Self-improving agent harnesses: RRSI and Harness²<span class="tag">explainer</span></h3>
-        <p>
-          Two Google Cloud AI Research papers where an editor model rewrites an agent's
-          harness, not its weights, explained together. Oct 2026.
+          Meta FAIR's mini-batch k-means beats Lloyd's 25-pass score in about two passes,
+          with two formulas that replace hand tuning. Nov 2026.
         </p>
       </a>
 
@@ -362,17 +379,57 @@
 
       <a class="card" href="/explainers/formal-verification-ladder/poster/">
         <h3>Six ways to check code: poster<span class="tag">infographic</span></h3>
-        <p>Two page print poster: the story on the front, the code and evidence on the back.</p>
+        <p>Two page print poster: the story on the front, the code and evidence on the back. Nov 2026.</p>
       </a>
 
-      <a class="card" href="/explainers/e-means/">
-        <h3>e-means: k-means in a tenth of the passes<span class="tag">explainer</span></h3>
+      <a class="card" href="/explainers/self-improving-agent-harnesses/">
+        <h3>Self-improving agent harnesses: RRSI and Harness²<span class="tag">explainer</span></h3>
         <p>
-          Meta FAIR's mini-batch k-means beats Lloyd's 25-pass score in about two passes,
-          with two formulas that replace hand tuning. Nov 2026.
+          Two Google Cloud AI Research papers where an editor model rewrites an agent's
+          harness, not its weights, explained together. Oct 2026.
         </p>
       </a>
+
+      <a class="card" href="/explainers/on-ai/">
+        <h3>On AI: three ideas that are informing my thinking<span class="tag">explainer</span></h3>
+        <p>
+          Deutsch on an infinite frontier, Kapoor and Narayanan on normal technology,
+          Tao on one shared space, each checked against my own work. Oct 2026.
+        </p>
+      </a>
+
+      <a class="card" href="/explainers/agentic-ai-bookmarks-2026/">
+        <h3>Agentic AI bookmarks, 2026<span class="tag">reading list</span></h3>
+        <p>
+          94 posts on agents, harnesses, cost and context, each read and summarized,
+          searchable and filterable by tag. Oct 2026.
+        </p>
+      </a>
+
+      <a class="card" href="/explainers/costing-an-ai-powered-sql-filter/">
+        <h3>Costing an AI-powered SQL filter<span class="tag">explainer</span></h3>
+        <p>
+          How the roofline model predicts the latency of an LLM-backed SQL filter from
+          FLOPs, bytes and GPU limits, with no profiling run. Oct 2026.
+        </p>
+      </a>
+
+      <a class="card" href="/explainers/jev/">
+        <h3>Jev: a model that decides instead of writing<span class="tag">explainer</span></h3>
+        <p>
+          How a typed, sub-second classification model works, where it breaks, and a
+          script you can run against your own files. Sep 2026.
+        </p>
+      </a>
+
+      <a class="card" href="/explainers/jev/poster/">
+        <h3>Jev poster<span class="tag">infographic</span></h3>
+        <p>Two page print poster version of the same material. Sep 2026.</p>
+      </a>
     </div>
+
+    <p id="no-matches" hidden>No explainers match that search.</p>
+    <a id="more-explainers" role="button" aria-expanded="false">More &#8595;</a>
   </section>
 
   <!-- =========================================================
@@ -568,6 +625,53 @@
   </footer>
 
 </div>
+
+<script>
+/* Explainers: show six cards, reveal six more per click, filter on search.
+   Cards live newest-first in the HTML; this script only toggles a class. */
+(function () {
+  var BATCH = 6;
+  var cards = Array.prototype.slice.call(
+    document.querySelectorAll("#explainer-cards .card"));
+  var moreLink = document.getElementById("more-explainers");
+  var searchBox = document.getElementById("explainer-search");
+  var noMatches = document.getElementById("no-matches");
+  var revealed = BATCH;
+
+  function applyRevealed() {
+    cards.forEach(function (card, i) {
+      card.classList.toggle("is-hidden", i >= revealed);
+    });
+    moreLink.hidden = revealed >= cards.length;
+    noMatches.hidden = true;
+  }
+
+  function applySearch(query) {
+    var q = query.trim().toLowerCase();
+    if (!q) { applyRevealed(); return; }
+    var hits = 0;
+    cards.forEach(function (card) {
+      var match = card.textContent.toLowerCase().indexOf(q) !== -1;
+      card.classList.toggle("is-hidden", !match);
+      if (match) { hits++; }
+    });
+    moreLink.hidden = true;
+    noMatches.hidden = hits > 0;
+  }
+
+  moreLink.addEventListener("click", function (e) {
+    e.preventDefault();
+    revealed = Math.min(revealed + BATCH, cards.length);
+    applyRevealed();
+  });
+
+  searchBox.addEventListener("input", function () {
+    applySearch(searchBox.value);
+  });
+
+  applyRevealed();
+})();
+</script>
 
 </body>
 </html>
