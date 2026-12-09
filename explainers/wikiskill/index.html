@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WikiSkill: the notebook an agent never throws away</title>
+<meta name="description" content="A 100-level explainer on WikiSkill (arXiv 2608.27454), which co-evolves agent skills with a persistent knowledge base.">
+<style>
+  :root {
+    --bg: #fffdf5; --surface: #ffffff; --ink: #1d2b2a; --muted: #52615f;
+    --teal: #0f766e; --teal-soft: #e0f2ef; --yellow: #f5c518; --yellow-soft: #fff6cc;
+    --line: #e4e0d0; --code: #f3f1e8; --zebra: #faf8ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10191a; --surface: #172224; --ink: #e8efee; --muted: #9fb2b0;
+      --teal: #4fd1c1; --teal-soft: #173a38; --yellow: #f5c518; --yellow-soft: #3a3312;
+      --line: #2a3a3b; --code: #1f2c2e; --zebra: #13201f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { border-left: 6px solid var(--yellow); padding: 4px 0 4px 16px; margin-bottom: 28px; }
+  h1 { margin: 0; font-size: 1.9rem; color: var(--teal); }
+  .sub { color: var(--muted); margin: 4px 0 0; }
+  h2 { font-size: 1.25rem; color: var(--teal); margin: 36px 0 10px;
+    padding-bottom: 6px; border-bottom: 2px solid var(--yellow); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  a { color: var(--teal); }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; overflow-x: auto; font-size: .85rem; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--teal);
+    border-radius: 8px; padding: 12px 14px; }
+  .card.accent { border-top-color: var(--yellow); }
+  .card h3 { margin-top: 0; }
+  .card p { margin: 0; }
+  .callout { background: var(--yellow-soft); border-left: 4px solid var(--yellow);
+    padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { background: var(--teal-soft); }
+  thead th { position: sticky; top: 0; z-index: 1; border-bottom: 2px solid var(--yellow); }
+  tbody tr:nth-child(even) { background: var(--zebra); }
+  tbody tr:hover { background: var(--teal-soft); }
+  .scroll { overflow-x: auto; }
+  ol.flow li, ul li { margin: 4px 0; }
+  .figwrap { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    padding: 18px; margin: 14px 0; }
+  .figwrap svg { width: 100%; height: auto; display: block; }
+  figcaption { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+  .diag-label { fill: var(--muted); font: 600 13px "Segoe UI", Roboto, sans-serif; }
+  .diag-ink { fill: var(--ink); font-family: "Segoe UI", Roboto, sans-serif; }
+  footer { margin-top: 40px; color: var(--muted); font-size: .85rem; }
+  @media print { body { background: #fff; } main { padding: 0; } h2 { break-after: avoid; }
+    .card, .figwrap { break-inside: avoid; } thead th { position: static; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>WikiSkill: the notebook an agent never throws away</h1>
+  <p class="sub">One Google Research paper, explained &middot; 100 level &middot; December 2026</p>
+</header>
+
+<h2>What the paper is about</h2>
+
+<p>An agent skill is a folder containing a <code>SKILL.md</code> file: written instructions an agent reads before it starts a job, plus any scripts and reference files it needs. A skill for filing expenses holds the steps, the edge cases and the account codes, so the agent does not have to work them out on every run.</p>
+
+<p>Writing those skills by hand is slow, so several recent methods generate them automatically. The agent attempts a batch of tasks, something reads the logs, and a new or edited skill comes out. Repeat, keep what scores better, and the skill set improves. This is skill evolution.</p>
+
+<p>WikiSkill's authors identify a leak in that loop. The analysis that produces a skill is richer than the skill itself. Working out <i>why</i> eleven runs failed yields a diagnosis, and the skill captures only the fix. Once the next iteration starts, the diagnosis is gone, because the only thing carried forward is the skill file and a score. The system rediscovers the same failure mode on iteration five that it already understood on iteration one.</p>
+
+<p>WikiSkill keeps the analysis. It runs a second store alongside the skills, a wiki, meaning a growing set of markdown pages the system writes for itself. Diagnoses accumulate there, and the system proposes later skill edits from the accumulated pages rather than from the latest batch of logs. The skills get rolled back when they fail to improve a score. The wiki never does.</p>
+
+<div class="cards">
+  <div class="card"><h3>63.3 vs 39.4</h3><p>Qwen-3.6-27B averaged across the five benchmarks, with WikiSkill's evolved skills and with no skills at all.</p></div>
+  <div class="card"><h3>47.4 beats 39.4</h3><p>A 9B model with skills scores above a 27B model without them, on the same five-benchmark average.</p></div>
+  <div class="card accent"><h3>+15 points</h3><p>What the wiki is worth on its own: the gain from letting the skill proposer read it, measured on four benchmarks.</p></div>
+</div>
+
+<div class="callout">
+  <b>Status:</b> arXiv preprint <a href="https://arxiv.org/abs/2608.27454">2608.27454v1</a>, submitted 27 August 2026, filed under cs.AI and cs.CL. Six authors: Liyan Tang, Cyrus Rashtchian, Chun-Sung Ferng, Andrew Tomkins, Da-Cheng Juan and Tu Vu, all at Google Research, with Tu Vu also at Virginia Tech. One version, no listed revisions, no stated venue, and no code or data release named in the paper. Every number on this page comes from the authors' own runs, which no one else has reproduced.
+</div>
+
+<h2>The problem, in one iteration</h2>
+
+<p>Picture an agent working through spreadsheet tasks. It opens a file, finds a merged header cell, writes a formula against the wrong row and returns a wrong total. Eleven of its thirty runs fail the same way.</p>
+
+<p>A skill-evolution method reads those logs and writes a skill: <i>check for merged cells before addressing rows</i>. The skill helps, the score goes up, the method keeps it. What it does not keep is the rest of what it learned on the way: that merged headers appear in about a third of these files, that the agent's usual recovery is to retry the same formula, and that the retry burns through its tool-call budget before it tries anything else.</p>
+
+<p>Two iterations later the agent fails on a different file for a related reason, and the method starts the diagnosis again from raw logs. It has no record that it has been here before. It also has no record that a similar skill edit was proposed on iteration one and rejected, so it may well propose it a second time.</p>
+
+<p>Both problems come from the same cause. The optimisation history holds the scores, and nothing holds the understanding.</p>
+
+<h2>Three layers, and only one of them is allowed to forget</h2>
+
+<p>WikiSkill splits what the system knows into three directories, which is the paper's central design choice. Each layer has a different lifetime, and the differences are the point.</p>
+
+<figure class="figwrap">
+<svg viewBox="0 0 800 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three stacked layers: raw traces, wiki, skills, with arrows showing what flows between them">
+  <rect x="4" y="14" width="210" height="230" rx="10" fill="var(--code)" stroke="var(--line)"/>
+  <rect x="299" y="14" width="210" height="230" rx="10" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <rect x="594" y="14" width="202" height="230" rx="10" fill="var(--yellow-soft)" stroke="var(--yellow)" stroke-width="2"/>
+
+  <text class="diag-ink" x="18" y="42" font-size="15" font-weight="700">raw/</text>
+  <text class="diag-label" x="18" y="66">Every tool call, every</text>
+  <text class="diag-label" x="18" y="84">output, every answer</text>
+  <text class="diag-label" x="18" y="102">from this iteration.</text>
+  <text class="diag-label" x="18" y="132" font-style="italic">Immutable.</text>
+  <text class="diag-label" x="18" y="150" font-style="italic">Overwritten next round.</text>
+
+  <text class="diag-ink" x="313" y="42" font-size="15" font-weight="700">wiki/</text>
+  <text class="diag-label" x="313" y="66">patterns/ &mdash; a page per</text>
+  <text class="diag-label" x="313" y="84">failure mode or strategy</text>
+  <text class="diag-label" x="313" y="102">index &mdash; the catalogue</text>
+  <text class="diag-label" x="313" y="120">logs.md &mdash; what changed</text>
+  <text class="diag-label" x="313" y="138">skill-impact.md &mdash; every</text>
+  <text class="diag-label" x="313" y="156">proposal and its verdict</text>
+  <text class="diag-label" x="313" y="186" font-style="italic">Never reset.</text>
+  <text class="diag-label" x="313" y="204" font-style="italic">Never rolled back.</text>
+
+  <text class="diag-ink" x="608" y="42" font-size="15" font-weight="700">skills/</text>
+  <text class="diag-label" x="608" y="66">SKILL.md &mdash; what the</text>
+  <text class="diag-label" x="608" y="84">agent actually reads</text>
+  <text class="diag-label" x="608" y="102">PURPOSE.md &mdash; the wiki</text>
+  <text class="diag-label" x="608" y="120">pages behind it</text>
+  <text class="diag-label" x="608" y="150" font-style="italic">Rolled back whenever</text>
+  <text class="diag-label" x="608" y="168" font-style="italic">the score fails to rise.</text>
+
+  <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+    <path d="M0,0 L0,6 L7,3 z" fill="var(--teal)"/></marker>
+  <marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+    <path d="M0,0 L0,6 L7,3 z" fill="var(--yellow)"/></marker></defs>
+
+  <path d="M214 110 L297 110" stroke="var(--teal)" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+  <text class="diag-label" x="256" y="132" text-anchor="middle">read</text>
+
+  <path d="M509 110 L592 110" stroke="var(--teal)" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+  <text class="diag-label" x="551" y="132" text-anchor="middle">proposed</text>
+  <text class="diag-label" x="551" y="150" text-anchor="middle">from</text>
+
+  <path d="M695 244 C695 276, 404 284, 404 250" stroke="var(--yellow)" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+  <text class="diag-label" x="400" y="294" text-anchor="middle">the verdict goes back into the wiki, accepted or not</text>
+</svg>
+<figcaption>Raw traces are rewritten every iteration, so nothing durable can live there. The skills layer is reversible, because a skill that fails its test has to be undone. The wiki sits between them and is the only layer that only grows.</figcaption>
+</figure>
+
+<p>Separating the layers buys two things. A rejected skill still leaves a permanent mark, because the diagnosis behind it stays in <code>patterns/</code> and the rejection itself is written to <code>skill-impact.md</code>. And the proposer starts from a catalogue of named failure modes instead of a pile of logs, so it spends its context on deciding what to change rather than on working out what went wrong.</p>
+
+<h2>One iteration, end to end</h2>
+
+<p>Four components run in order. The skill set and the wiki both start empty, and the system builds them separately for each dataset.</p>
+
+<ol class="flow">
+  <li><b>The inference agent attempts the training tasks.</b> The harness pastes the full text of every active skill into its system prompt, so there is no search step and no decision about which skill applies. The agent cannot read the wiki during these runs.</li>
+  <li><b>The wiki maintainer reads a sample of the results.</b> Up to eight traces, meaning full logs of single attempts: at most five failures and at most three successes, each truncated to 15,000 characters. It runs root-cause analysis on the failures, pulls strategies out of the successes, then writes new pattern pages or patches existing ones. No limit caps how many pages change in one round.</li>
+  <li><b>The skill proposer decides on one change.</b> It is a multi-turn agent that opens with the wiki index, the record of past proposals, and a summary of how training went, then requests specific pattern pages and traces as it needs them. It returns exactly one atomic proposal: create one new skill, or patch one existing skill.</li>
+  <li><b>The gate tests the proposal.</b> The gate scores the candidate skill set on the validation split, meaning held-out tasks used only for this test, and keeps it only if it beats the best score so far.</li>
+</ol>
+
+<figure class="figwrap">
+<svg viewBox="0 0 800 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Loop: run tasks, maintain wiki, propose one change, gate it, then accept or roll back">
+  <rect x="10" y="40" width="150" height="62" rx="8" fill="var(--surface)" stroke="var(--line)"/>
+  <text class="diag-ink" x="26" y="66" font-size="13" font-weight="700">1. Run tasks</text>
+  <text class="diag-label" x="26" y="86">skills in prompt</text>
+
+  <rect x="186" y="40" width="150" height="62" rx="8" fill="var(--surface)" stroke="var(--line)"/>
+  <text class="diag-ink" x="202" y="66" font-size="13" font-weight="700">2. Maintain wiki</text>
+  <text class="diag-label" x="202" y="86">5 fails, 3 wins</text>
+
+  <rect x="362" y="40" width="150" height="62" rx="8" fill="var(--surface)" stroke="var(--line)"/>
+  <text class="diag-ink" x="378" y="66" font-size="13" font-weight="700">3. Propose</text>
+  <text class="diag-label" x="378" y="86">one atomic change</text>
+
+  <rect x="538" y="40" width="150" height="62" rx="8" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text class="diag-ink" x="554" y="66" font-size="13" font-weight="700">4. Gate</text>
+  <text class="diag-label" x="554" y="86">score on validation</text>
+
+  <path d="M160 71 L184 71" stroke="var(--teal)" stroke-width="2" marker-end="url(#ar3)"/>
+  <path d="M336 71 L360 71" stroke="var(--teal)" stroke-width="2" marker-end="url(#ar3)"/>
+  <path d="M512 71 L536 71" stroke="var(--teal)" stroke-width="2" marker-end="url(#ar3)"/>
+  <defs><marker id="ar3" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+    <path d="M0,0 L0,6 L7,3 z" fill="var(--teal)"/></marker></defs>
+
+  <path d="M688 60 L762 60 L762 150 L95 150 L95 104" stroke="var(--teal)" stroke-width="2" fill="none" marker-end="url(#ar3)"/>
+  <text class="diag-label" x="756" y="142" text-anchor="end">score rose &rarr; keep the new skills, loop</text>
+
+  <path d="M613 102 L613 190 L261 190 L261 104" stroke="var(--yellow)" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#ar4)"/>
+  <defs><marker id="ar4" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+    <path d="M0,0 L0,6 L7,3 z" fill="var(--yellow)"/></marker></defs>
+  <text class="diag-label" x="300" y="208">score did not rise &rarr; skills revert, wiki keeps the pattern and the verdict</text>
+</svg>
+<figcaption>The dashed path is what the paper adds. A rejected proposal still writes to the wiki, so the next iteration knows the diagnosis and knows that this particular fix failed.</figcaption>
+</figure>
+
+<h3>The gate, in code</h3>
+
+<p>The acceptance rule is strict inequality against the best score so far, and that bar starts at the score of the empty skill set. A proposal that leaves performance unchanged is rejected.</p>
+
+<pre><code>best = score(validation, skills=[])      # the bar: how well the agent does with no skills
+wiki, skills = Wiki(), SkillSet()        # both start empty, per dataset
+
+for k in range(max_iters):
+    traces = [agent.run(t, skills=skills) for t in train_tasks]   # no wiki access here
+    wiki.maintain(sample(traces, failures=5, successes=3))        # patterns accumulate
+
+    proposal = proposer.propose(
+        wiki.index,            # the catalogue of failure modes
+        wiki.skill_impact,     # every past proposal and its verdict
+        summarize(traces),     # how this round went
+    )
+
+    candidate = skills.apply(proposal)          # one new skill, or one patch
+    s = score(validation, skills=candidate)
+    accepted = s &gt; best                         # strictly better, or it does not count
+
+    if accepted:
+        skills, best = candidate, s
+    wiki.skill_impact.append(proposal, score=s, accepted=accepted)   # recorded either way
+
+    if s == 1.0:
+        break                                   # early stop on a perfect validation score
+</code></pre>
+
+<p>The <code>skill_impact</code> append happens outside the <code>if</code>, which is the whole trick in one line. The proposer reads that file on the next pass, so a rejected edit is a fact it can use rather than a mistake it can repeat.</p>
+
+<h2>What the numbers say</h2>
+
+<p>The authors test on five benchmarks: LiveMathematicianBench for maths reasoning, SealQA for web search, SpreadsheetBench for spreadsheet work, OfficeQA for question answering over long documents, and ALFWorld for embodied tasks in a simulated house. They compare against three published skill-evolution methods, Trace2Skill, EvoSkill and SkillOpt, and against the same model with no skills. General-purpose prompt optimisers such as GEPA were left out. Results average three independent evolution runs, with significance from paired bootstrap tests at p &lt; 0.05.</p>
+
+<figure class="figwrap">
+<div class="scroll">
+<table>
+  <thead><tr><th>Model</th><th>No skill</th><th>Best baseline</th><th>WikiSkill</th><th>Gain over no skill</th></tr></thead>
+  <tbody>
+    <tr><td>Qwen-3.5-4B</td><td>26.2</td><td>35.2 <span class="sub">(SkillOpt)</span></td><td><b>38.5</b></td><td>+12.3</td></tr>
+    <tr><td>Qwen-3.5-9B</td><td>29.9</td><td>42.3 <span class="sub">(EvoSkill)</span></td><td><b>47.4</b></td><td>+17.5</td></tr>
+    <tr><td>Qwen-3.6-27B</td><td>39.4</td><td>53.3 <span class="sub">(EvoSkill)</span></td><td><b>63.3</b></td><td>+23.9</td></tr>
+    <tr><td>Gemma-4-31B</td><td>41.3</td><td>49.1 <span class="sub">(SkillOpt)</span></td><td><b>54.9</b></td><td>+13.6</td></tr>
+    <tr><td>Gemini-3.5-Flash</td><td>49.5</td><td>56.1 <span class="sub">(EvoSkill)</span></td><td><b>68.1</b></td><td>+18.6</td></tr>
+  </tbody>
+</table>
+</div>
+<figcaption>Mean score across the five benchmarks, from Table 1. Open-weight models were served with vLLM, an open-source inference server. The two right-hand columns are differences within each row.</figcaption>
+</figure>
+
+<p>Within the Qwen family the gain grows with model size, from +12.3 at 4B to +23.9 at 27B. The authors read this as skills complementing scale rather than substituting for it: a bigger model follows a written procedure more reliably, so the same skill is worth more to it. The largest single-benchmark jump is SpreadsheetBench for Qwen-3.6-27B, at +40.9 points.</p>
+
+<p>One comparison crosses model sizes. Qwen-3.5-9B with evolved skills averages 47.4, and Qwen-3.6-27B with no skills averages 39.4. On these tasks, writing good instructions for the smaller model beat running the model three times the size without them.</p>
+
+<p>One row of the results is flat for an honest reason. On ALFWorld, Gemini-3.5-Flash scored 85.9% under every method including no skills, because it had already solved the whole validation split. With a perfect validation score the gate has nothing left to accept, so no skill was ever kept.</p>
+
+<h2>Skills move between models, and sometimes they do harm</h2>
+
+<p>Skills are markdown, so they can be handed to a model that did not write them. The authors tried this in both directions, and the results do not point one way.</p>
+
+<p>Transfer sometimes beats self-evolution. Skills grown by Qwen-3.6-27B lifted Qwen-3.5-9B on SpreadsheetBench to 50.5%, against 24.3% with no skills and 33.6% with the skills the 9B model had written for itself. Transfer also works downward: skills from the 4B model raised Gemma-4-31B to 73.1% on LiveMathematicianBench and 66.9% on ALFWorld.</p>
+
+<p>Then the failure. Those same 4B skills dropped Gemini-3.5-Flash on SpreadsheetBench from 50.5% to 18.1%, cutting its score by roughly two thirds. The authors trace it to the content of the skills: the small model had written down low-level workarounds and sequences of redundant tool calls that it needed, and a stronger model following those instructions spends its interaction budget on them and runs out before finishing the task. A skill encodes a weaker model's compensations as procedure, and the procedure outlives the weakness.</p>
+
+<p>A smaller result cuts in the same direction. On OfficeQA, the 4B model's own skills lowered its score from 30.2% to 28.5%, while the same skills raised Qwen-3.6-27B from 42.1% to 52.9%. The 4B model found knowledge it could not act on. Discovering a useful procedure and executing it reliably are separate abilities, and the paper's transfer results are the evidence for that claim.</p>
+
+<h2>How much of this is the wiki?</h2>
+
+<p>The architecture is the paper's contribution, so the authors ablate it, meaning they rerun the system with one part removed. Four benchmarks, Gemini-3.5-Flash, three configurations.</p>
+
+<figure class="figwrap">
+<div class="scroll">
+<table>
+  <thead><tr><th>Who can read the wiki</th><th>Average</th><th>LiveMath</th><th>SpreadsheetBench</th></tr></thead>
+  <tbody>
+    <tr><td>Nobody</td><td>48.7</td><td>51.3</td><td>49.9</td></tr>
+    <tr><td>The skill proposer <span class="sub">(default)</span></td><td><b>63.7</b></td><td><b>72.6</b></td><td><b>76.6</b></td></tr>
+    <tr><td>The proposer and the agent during training</td><td>60.9</td><td>64.8</td><td>&mdash;</td></tr>
+  </tbody>
+</table>
+</div>
+<figcaption>From Table 3. The first two rows isolate what persistent knowledge is worth. The third row is the configuration the authors tried and rejected.</figcaption>
+</figure>
+
+<p>Giving the proposer the wiki is worth 15 points on average, and more than 20 on LiveMathematicianBench and SpreadsheetBench individually. Without it the system still has traces, a gate and a skill set, so the gap measures the accumulated pages rather than the loop around them.</p>
+
+<p>The third row is the interesting one, because more access made things worse. Letting the inference agent read the wiki during training runs cost 2.8 points on average and nearly 8 on LiveMathematicianBench. The authors' explanation: an agent that can look up the answer uses the wiki to solve the task, succeeds for reasons that have nothing to do with its skills, and leaves behind traces that reveal less about what the skills need to say. The training runs have to stay hard, because their failures are the input to everything downstream.</p>
+
+<h2>What it gets wrong</h2>
+
+<p>The authors list five limitations, and two of them bear directly on anyone who wants to use this.</p>
+
+<p><b>Retrieval is untested.</b> Every active skill is pasted into the system prompt in full, so the paper never evaluates choosing the right skill at the right moment. Real deployments cannot do this past a handful of skills, and selection is a known-hard problem the paper sets aside rather than solves.</p>
+
+<p><b>The gate rejects anything that is merely harmless.</b> Strict improvement means the gate throws away a proposal that scores exactly level, even when it would have been the foundation for a gain two iterations later. The authors name this as a cost of the design. It also makes the method sensitive to validation-split noise, since the gate discards a candidate that ties by chance.</p>
+
+<p>The other three: the wiki has no automated pruning, so nothing stops it growing without bound over long runs; none of the five benchmarks covers long-horizon work spanning hundreds of actions or hours; and skills are fixed for the duration of a run, so adapting mid-rollout is left to future work.</p>
+
+<p>Two things the paper does not claim, worth stating plainly. No external group has reproduced these numbers, and there is no code release in the paper to make that easy. And every baseline comparison is the authors' own implementation of someone else's method, which is the normal practice and still a place where results tend to favour the home team.</p>
+
+<h2>What the skills looked like</h2>
+
+<p>Two observations from the qualitative analysis are useful if you plan to read machine-written skills.</p>
+
+<p>Length tracked the model, not the task. Qwen models wrote skills of 118.9 to 128.6 lines on average, Gemini-3.5-Flash wrote 81.2, and Gemma-4-31B wrote 45.1. The same five benchmarks produced skill files that differed by nearly three times in length depending on which model was writing.</p>
+
+<p>Most of the gain arrived early. Between 39% and 52% of accepted skill updates landed in the first two iterations. Refinement continued after that, most on SealQA, but a long run mainly polishes what the first two rounds found.</p>
+
+<p>The paper's case study shows the audit trail paying for itself. On ALFWorld with Qwen-3.6-27B, a proposal at iteration 0 was rejected. The record of that rejection, sitting in the wiki, informed a different proposal at iteration 1 that was accepted: a skill for breaking out of repetition loops, where the agent repeats an action that is not working. The skill was refined again at iteration 4. Under a method that keeps only scores, iteration 0 contributes nothing.</p>
+
+<h2>Where this sits</h2>
+
+<ul>
+  <li><b>Agent Skills</b> &mdash; the <code>SKILL.md</code> format the paper builds on, with its own open <a href="https://agentskills.io/specification">specification</a>. The paper evolves the contents of these files and changes nothing about the format.</li>
+  <li><b>SEP-2640, the MCP Skills extension</b> &mdash; <a href="https://modelcontextprotocol.io/extensions/skills/overview">the extension</a> that lets a server deliver skills to a client over the Model Context Protocol, final since September 2026. It solves distribution; WikiSkill addresses where the content comes from.</li>
+  <li><b>Prompt optimisers such as GEPA</b> &mdash; the adjacent family the authors deliberately excluded from their baselines, because those methods tune a prompt rather than build a reusable library of procedures.</li>
+  <li><b>Trace2Skill, EvoSkill and SkillOpt</b> &mdash; the three skill-evolution methods WikiSkill is measured against, each generating skills from execution traces without a persistent store between iterations.</li>
+</ul>
+
+<h2>What to build with it</h2>
+
+<p>Three ideas that do not need the paper's code, since the architecture is the contribution and it is a few directories and a loop.</p>
+
+<p><b>Add a wiki to a skill library you already maintain.</b> If you keep skills for an agent in a repo, the cheap version of this paper is one markdown file per failure mode, plus a log of every skill edit you tried and whether it helped. The gate can be your existing test suite. The ablation says the accumulated pages are worth more than the loop machinery around them.</p>
+
+<p><b>Record the rejections.</b> Most teams version their skills and discard the edits that did not work. The paper's case study turns on a rejected proposal informing a successful one, which only happens if the rejection is written down somewhere the next attempt will read.</p>
+
+<p><b>Test a transferred skill before you trust it.</b> The 50.5% to 18.1% drop came from a skill set that worked well for the model that wrote it. If you take skills generated by or for a smaller model, read them for workarounds and redundant tool calls, and score them against no skills at all before shipping.</p>
+
+<h2>Sources</h2>
+
+<ul>
+  <li>Tang, Rashtchian, Ferng, Tomkins, Juan and Vu. <i>WikiSkill: Compiling Agent Experience into Persistent Knowledge for Skill Evolution.</i> arXiv:2608.27454v1, submitted 27 August 2026. <a href="https://arxiv.org/abs/2608.27454">Abstract</a> &middot; <a href="https://arxiv.org/html/2608.27454v1">Full text</a>. Every figure on this page is from this paper: Table 1 for the main results, Table 2 for transfer, Table 3 for the ablation, Tables 4 and 5 for skill lengths and update timing, Figure 3 for the ALFWorld case study, and Sections 2 and 3 for the architecture and the loop.</li>
+  <li>Agent Skills specification. <a href="https://agentskills.io/specification">Agent Skills specification</a>. The <code>SKILL.md</code> format, retrieved 9 December 2026.</li>
+  <li>MCP Skills extension (SEP-2640). <a href="https://modelcontextprotocol.io/extensions/skills/overview">MCP Skills extension overview</a>. Final since 13 September 2026, retrieved 9 December 2026.</li>
+</ul>
+
+<footer>
+  Written December 2026. The paper is a preprint, its results are the authors' own, and nothing here has been independently reproduced.
+</footer>
+
+</main>
+</body>
+</html>

@@ -23,6 +23,7 @@ explainers/
   formal-verification-ladder/poster/            two page poster: HTML, PNGs and PDF
   formal-verification-ladder/demo/              the runnable code the explainer quotes
   e-means/index.html                            e-means, Meta FAIR's faster k-means
+  wikiskill/index.html                          WikiSkill, Google Research's skill-evolving agent wiki
 ```
 
 The homepage `WRITING` section shows five selected posts and links to `aws-blogs/` for the full list. Adding a post means editing both: a `<li>` on the full listing (under its year), and optionally one on the homepage.
