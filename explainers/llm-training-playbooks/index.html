@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM training playbooks: which one to read for which job</title>
+<meta name="description" content="A 100-level explainer that places Hugging Face's Smol Training Playbook and Ultra-Scale Playbook and Unsloth's fine-tuning guides on one pipeline, from pretraining to a tuned model.">
+<style>
+  :root {
+    --bg: #fffdf5; --surface: #ffffff; --ink: #1d2b2a; --muted: #52615f;
+    --teal: #0f766e; --teal-soft: #e0f2ef; --yellow: #f5c518; --yellow-soft: #fff6cc;
+    --line: #e4e0d0; --code: #f3f1e8; --zebra: #faf8ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10191a; --surface: #172224; --ink: #e8efee; --muted: #9fb2b0;
+      --teal: #4fd1c1; --teal-soft: #173a38; --yellow: #f5c518; --yellow-soft: #3a3312;
+      --line: #2a3a3b; --code: #1f2c2e; --zebra: #13201f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { border-left: 6px solid var(--yellow); padding: 4px 0 4px 16px; margin-bottom: 28px; }
+  h1 { margin: 0; font-size: 1.9rem; color: var(--teal); }
+  .sub { color: var(--muted); margin: 4px 0 0; }
+  h2 { font-size: 1.25rem; color: var(--teal); margin: 36px 0 10px;
+    padding-bottom: 6px; border-bottom: 2px solid var(--yellow); }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  a { color: var(--teal); }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; overflow-x: auto; font-size: .85rem; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--teal);
+    border-radius: 8px; padding: 12px 14px; }
+  .card.accent { border-top-color: var(--yellow); }
+  .card h3 { margin-top: 0; }
+  .card p { margin: 0; }
+  .callout { background: var(--yellow-soft); border-left: 4px solid var(--yellow);
+    padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { background: var(--teal-soft); }
+  thead th { position: sticky; top: 0; z-index: 1; border-bottom: 2px solid var(--yellow); }
+  tbody tr:nth-child(even) { background: var(--zebra); }
+  tbody tr:hover { background: var(--teal-soft); }
+  .scroll { overflow-x: auto; }
+  ol.flow li, ul li { margin: 4px 0; }
+  .figwrap { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    padding: 18px; margin: 14px 0; }
+  .figwrap svg { width: 100%; height: auto; display: block; }
+  figcaption { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+  .diag-label { fill: var(--muted); font: 600 13px "Segoe UI", Roboto, sans-serif; }
+  .diag-ink { fill: var(--ink); font-family: "Segoe UI", Roboto, sans-serif; }
+  footer { margin-top: 40px; color: var(--muted); font-size: .85rem; }
+  @media print { body { background: #fff; } main { padding: 0; } h2 { break-after: avoid; }
+    .card, .figwrap { break-inside: avoid; } thead th { position: static; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>LLM training playbooks: which one to read for which job</h1>
+  <p class="sub">Two Hugging Face playbooks and Unsloth's guides, explained together &middot; 100 level &middot; December 2026</p>
+</header>
+
+<h2>What these three are about</h2>
+
+<p>Three free guides cover most of what a team needs to know about training a language model. Each sits at a different stage of the work and assumes a different amount of hardware. A guide written for 384 GPUs gives odd advice to someone holding one, so it helps to know which is which before you start reading.</p>
+
+<p>Training has two halves. Pretraining builds a model from random weights by feeding it trillions of tokens of text, which takes a GPU cluster and weeks. Fine-tuning starts from a model someone else pretrained and adjusts it on a small dataset for one task, which takes one GPU and hours. Hugging Face wrote two playbooks about the first half. Unsloth, an open-source fine-tuning library, documents the second.</p>
+
+<div class="cards">
+  <div class="card"><h3>The Smol Training Playbook</h3><p>Hugging Face, October 2025. How one team pretrained SmolLM3, a 3-billion-parameter model, with the decisions and the bugs left in.</p></div>
+  <div class="card"><h3>The Ultra-Scale Playbook</h3><p>Hugging Face, early 2025. How to make hundreds of GPUs train one model without wasting them.</p></div>
+  <div class="card accent"><h3>Unsloth's guides</h3><p>A docs site that changes with each release. How to fine-tune an existing model on a single GPU.</p></div>
+</div>
+
+<div class="callout">
+  <b>Status:</b> All three are free to read in a browser. The two playbooks are finished documents, each published once. Unsloth has no single playbook. Its material is a set of short guides and notebooks at <a href="https://unsloth.ai/docs">unsloth.ai/docs</a>, read for this page on 16 December 2026. AMD publishes a short recipe built on Unsloth that it calls a playbook, covered <a href="#amd">below</a>.
+</div>
+
+<h2>One pipeline, three guides</h2>
+
+<p>Building a model runs through five stages. The figure shows which stages each guide covers.</p>
+
+<figure class="figwrap">
+<svg viewBox="0 0 800 274" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five pipeline stages across the top. The Smol Training Playbook covers stages one to four, the Ultra-Scale Playbook covers stage three, and Unsloth's guides cover stages four and five.">
+  <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+    <path d="M0,0 L0,6 L7,3 z" fill="var(--teal)"/></marker></defs>
+
+  <rect x="4" y="10" width="140" height="58" rx="8" fill="var(--surface)" stroke="var(--line)"/>
+  <text class="diag-ink" x="16" y="34" font-size="13" font-weight="700">1. Decide</text>
+  <text class="diag-label" x="16" y="54">train or borrow?</text>
+
+  <rect x="167" y="10" width="140" height="58" rx="8" fill="var(--surface)" stroke="var(--line)"/>
+  <text class="diag-ink" x="179" y="34" font-size="13" font-weight="700">2. Design</text>
+  <text class="diag-label" x="179" y="54">architecture, data</text>
+
+  <rect x="330" y="10" width="140" height="58" rx="8" fill="var(--surface)" stroke="var(--line)"/>
+  <text class="diag-ink" x="342" y="34" font-size="13" font-weight="700">3. Pretrain</text>
+  <text class="diag-label" x="342" y="54">weeks on a cluster</text>
+
+  <rect x="493" y="10" width="140" height="58" rx="8" fill="var(--surface)" stroke="var(--line)"/>
+  <text class="diag-ink" x="505" y="34" font-size="13" font-weight="700">4. Post-train</text>
+  <text class="diag-label" x="505" y="54">fine-tune, RL</text>
+
+  <rect x="656" y="10" width="140" height="58" rx="8" fill="var(--surface)" stroke="var(--line)"/>
+  <text class="diag-ink" x="668" y="34" font-size="13" font-weight="700">5. Ship</text>
+  <text class="diag-label" x="668" y="54">export and serve</text>
+
+  <path d="M144 39 L165 39" stroke="var(--teal)" stroke-width="2" marker-end="url(#ar)"/>
+  <path d="M307 39 L328 39" stroke="var(--teal)" stroke-width="2" marker-end="url(#ar)"/>
+  <path d="M470 39 L491 39" stroke="var(--teal)" stroke-width="2" marker-end="url(#ar)"/>
+  <path d="M633 39 L654 39" stroke="var(--teal)" stroke-width="2" marker-end="url(#ar)"/>
+
+  <rect x="4" y="96" width="629" height="46" rx="8" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text class="diag-ink" x="16" y="116" font-size="13" font-weight="700">The Smol Training Playbook</text>
+  <text class="diag-label" x="16" y="133">stages 1 to 4, told through one 3B model</text>
+
+  <rect x="330" y="158" width="140" height="46" rx="8" fill="var(--yellow-soft)" stroke="var(--yellow)" stroke-width="2"/>
+  <text class="diag-ink" x="482" y="178" font-size="13" font-weight="700">The Ultra-Scale Playbook</text>
+  <text class="diag-label" x="482" y="195">stage 3 only: splitting the work across GPUs</text>
+
+  <rect x="493" y="220" width="303" height="46" rx="8" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="2"/>
+  <text class="diag-ink" x="505" y="240" font-size="13" font-weight="700">Unsloth's guides</text>
+  <text class="diag-label" x="505" y="257">stages 4 and 5, on someone else's model</text>
+</svg>
+<figcaption>The Smol playbook is the only one that covers the decision to train at all. Unsloth enters at stage 4 because it assumes stages 1 to 3 are already done by whoever published the model you download.</figcaption>
+</figure>
+
+<h2>The Smol Training Playbook: building a model from nothing</h2>
+
+<p>Twelve authors at Hugging Face published it on 30 October 2025. It follows the build of SmolLM3, a 3-billion-parameter model trained on 11 trillion tokens, and it reports the failures along with the results. The page is book length.</p>
+
+<p>Its first chapter asks whether you should train a model at all. It accepts three reasons: research, a production constraint no existing model meets, or a gap in what the open-source community has. Before any of those, it says to try prompting, tools and fine-tuning on a model that already exists. For most teams that test ends the project, and the Unsloth section below is where they go next.</p>
+
+<h3>What the run cost</h3>
+
+<figure class="figwrap">
+<div class="scroll">
+<table>
+  <thead><tr><th>Work</th><th>GPUs</th><th>Days</th><th>GPU-hours</th></tr></thead>
+  <tbody>
+    <tr><td>Main pretraining run</td><td>384</td><td>30</td><td>276,480</td></tr>
+    <tr><td>Pretraining ablations</td><td>192</td><td>15</td><td>69,120</td></tr>
+    <tr><td>Mid-training ablations</td><td>192</td><td>10</td><td>46,080</td></tr>
+    <tr><td>Restart and debugging</td><td>384, then 192</td><td>3, then 4</td><td>46,080</td></tr>
+    <tr><td><b>Total</b></td><td></td><td></td><td><b>437,760</b></td></tr>
+  </tbody>
+</table>
+</div>
+<figcaption>GPU-hours for SmolLM3 as the playbook reports them, on H100 GPUs. An ablation is a small run that tests one change. Ablations and debugging add up to 161,280 GPU-hours, 37% of the total.</figcaption>
+</figure>
+
+<p>More than a third of SmolLM3's compute went to runs that produced no final weights. A budget that covers the main run alone is short by that much.</p>
+
+<h3>The habits it teaches</h3>
+
+<ul>
+  <li><b>Test on a small model first.</b> The example baseline is a 1-billion-parameter model on 45 billion tokens, which takes about a day and a half on eight H100s. Change one thing per run, or you cannot tell which change moved the score.</li>
+  <li><b>Let deployment pick the architecture.</b> SmolLM3 targets small devices, so the team chose a dense model over a mixture-of-experts design, which routes each token through a few of many sub-networks and is harder to fit on a phone.</li>
+  <li><b>Mix the data in stages.</b> The first stage ran 8 trillion tokens at about 75% English text, 12% other languages, 10% code and 3% math. Two later stages, 2 trillion and 1.1 trillion tokens, raised the share of code, math and reasoning data.</li>
+  <li><b>Run evaluations during training.</b> The team scored checkpoints on benchmarks as the run went and compared them with the previous model, SmolLM2, at the same point. A falling loss curve does not show whether the model is learning the right things.</li>
+  <li><b>Expect to restart.</b> A seeding bug in the tensor-parallelism code, which splits each layer's weights across GPUs, forced a restart after 1 trillion tokens. The team saved checkpoints to remote storage every two hours and automated the resume.</li>
+</ul>
+
+<p>The later chapters cover post-training, the steps that turn a raw pretrained model into an assistant. The order they give: choose evaluations, run supervised fine-tuning with a chat template, then add preference optimization or reinforcement learning if the evaluations call for it. The team used Hugging Face's TRL library. These chapters overlap with Unsloth's guides.</p>
+
+<h2>The Ultra-Scale Playbook: making a cluster behave</h2>
+
+<p>Hugging Face's nanotron team published it in early 2025 after more than 4,000 scaling experiments on up to 512 GPUs. It runs to about 100 pages. Its subject is narrower than the Smol playbook's: given a model too large or too slow for one GPU, how do you spread the work over many?</p>
+
+<p>GPUs in a cluster must exchange data, and the links between them are far slower than the GPUs themselves. Every technique in the playbook splits something across GPUs and pays for it in traffic or idle time.</p>
+
+<figure class="figwrap">
+<div class="scroll">
+<table>
+  <thead><tr><th>Technique</th><th>What it splits across GPUs</th><th>What you pay</th></tr></thead>
+  <tbody>
+    <tr><td>Data parallelism</td><td>The batch. Every GPU holds a full copy of the model and works on different examples.</td><td>Gradients must be averaged across all GPUs each step. Memory per GPU does not drop.</td></tr>
+    <tr><td>ZeRO</td><td>The optimizer state, then gradients, then the weights, in three stages.</td><td>More traffic at each stage.</td></tr>
+    <tr><td>Tensor parallelism</td><td>Each weight matrix inside a layer.</td><td>GPUs exchange data inside every layer, so it needs the fastest links.</td></tr>
+    <tr><td>Pipeline parallelism</td><td>The layers. Early layers sit on one GPU, later layers on the next.</td><td>GPUs wait on each other.</td></tr>
+    <tr><td>Context parallelism</td><td>The sequence, for long inputs.</td><td>Attention needs every chunk to see the others.</td></tr>
+    <tr><td>Expert parallelism</td><td>The experts of a mixture-of-experts model.</td><td>Tokens must be routed to the GPU that holds their expert.</td></tr>
+  </tbody>
+</table>
+</div>
+<figcaption>The six techniques the playbook covers, in this page's words. The playbook gives the theory, code and measured throughput for each.</figcaption>
+</figure>
+
+<p>The playbook starts with the single-GPU tools that come before any of these: recomputing activations to save memory, accumulating gradients over small batches, and lower-precision number formats. It ships with two codebases. <code>picotron</code> is small and written for reading. <code>nanotron</code> is the one Hugging Face trains with.</p>
+
+<p>SmolLM3 shows the advice applied. The team combined data parallelism of 192 with tensor parallelism of 2, which multiplies out to its 384 GPUs. It left ZeRO off and rejected pipeline parallelism. The Smol playbook reports about 30% model FLOPs utilization, meaning the model's arithmetic used 30% of what the GPUs could deliver in theory.</p>
+
+<h2>Unsloth's guides: adapting a model on one GPU</h2>
+
+<p>Unsloth is an open-source library for fine-tuning. Its documentation is a site of short guides plus notebooks that run on free Colab GPUs. None of it covers pretraining from random weights. The nearest page, Continued Pretraining, still starts from an existing model.</p>
+
+<p>The core method is LoRA: freeze the model's weights and train small added matrices called adapters. QLoRA does the same on a model loaded at 4-bit precision, which cuts memory by about 75% on Unsloth's figures. The main guide tells beginners to start with QLoRA on a small instruct model and says full fine-tuning is seldom needed.</p>
+
+<h3>A reading order</h3>
+
+<ol class="flow">
+  <li><b><a href="https://unsloth.ai/docs/get-started/fine-tuning-llms-guide">Fine-tuning LLMs Guide</a>.</b> The whole path on one page: model, method, data, training, export.</li>
+  <li><b><a href="https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide">Datasets Guide</a>.</b> How to format data and how to generate it with another model.</li>
+  <li><b><a href="https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide">LoRA Hyperparameters Guide</a>.</b> The settings in the table below, with the reasoning.</li>
+  <li><b><a href="https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide">Reinforcement Learning Guide</a>.</b> For goals a scoring function describes better than examples do.</li>
+  <li><b><a href="https://unsloth.ai/docs/basics/inference-and-deployment">Inference and deployment</a>.</b> GGUF files for Ollama and LM Studio on one machine, vLLM for many users.</li>
+</ol>
+
+<h3>Starting settings</h3>
+
+<figure class="figwrap">
+<div class="scroll">
+<table>
+  <thead><tr><th>Setting</th><th>Start with</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Method</td><td>QLoRA, 4-bit</td><td>16-bit LoRA needs about four times the memory.</td></tr>
+    <tr><td>Learning rate</td><td>2e-4</td><td>About 5e-6 for RL. Lower for full fine-tuning.</td></tr>
+    <tr><td>Epochs</td><td>1 to 3</td><td>More than 3 raises the risk of overfitting.</td></tr>
+    <tr><td>LoRA rank</td><td>16 or 32</td><td>Higher adds capacity and memory cost.</td></tr>
+    <tr><td>LoRA alpha</td><td>Equal to rank, or double</td><td></td></tr>
+    <tr><td>Effective batch size</td><td>16</td><td>Batch 2 with gradient accumulation 8. Anything from 4 to 16 works.</td></tr>
+    <tr><td>Target modules</td><td>All seven</td><td>The attention and MLP projection layers.</td></tr>
+    <tr><td>Weight decay</td><td>0.01</td><td>Up to 0.1.</td></tr>
+    <tr><td>Warmup</td><td>5 to 10% of steps</td><td></td></tr>
+    <tr><td>Loss computed on</td><td>Responses only</td><td>Masks the user turns.</td></tr>
+  </tbody>
+</table>
+</div>
+<figcaption>From Unsloth's LoRA Hyperparameters Guide, read 16 December 2026. These are starting points for a first run.</figcaption>
+</figure>
+
+<p>Two numbers from the guides help you read a run. A training loss that settles between 0.5 and 1.0 is a healthy sign on most tasks. Below about 0.2 the model may have memorized the data. Hold out a fifth of the dataset to check.</p>
+
+<p>The RL guide teaches GRPO. For each prompt the model writes several answers, a reward function scores them, and training pushes the model toward the answers that beat the group's average. The guide warns that the reward stays flat for about 300 steps and that a run takes 12 hours or more. Math and code suit it best because a program can check the answer.</p>
+
+<p>The docs index has two gaps: no guide on evaluation and no page on full fine-tuning. The Smol playbook's post-training chapters fill the first, since they open with choosing evaluations.</p>
+
+<h3 id="amd">AMD's Unsloth playbook</h3>
+
+<p>AMD publishes about 30 short recipes it calls AI Playbooks, and <a href="https://developer.amd.com/playbooks/unsloth-llms-finetuning/">one of them</a> uses Unsloth. It fine-tunes Gemma 4 with LoRA on a Radeon GPU or a Ryzen AI machine in about 45 minutes, with a demo run of about 50 steps. AMD published it in March 2026 and last validated it in October 2026. It is a recipe for one hardware family and has only the word in common with the Hugging Face playbooks. The page gives conflicting memory requirements, from 16 GB to 24 GB of GPU memory, so plan for the larger figure.</p>
+
+<h2>Side by side</h2>
+
+<figure class="figwrap">
+<div class="scroll">
+<table>
+  <thead><tr><th></th><th>Smol Training Playbook</th><th>Ultra-Scale Playbook</th><th>Unsloth's guides</th></tr></thead>
+  <tbody>
+    <tr><td><b>Publisher</b></td><td>Hugging Face, SmolLM team</td><td>Hugging Face, nanotron team</td><td>Unsloth</td></tr>
+    <tr><td><b>Published</b></td><td>30 October 2025</td><td>Early 2025</td><td>Updated with each release</td></tr>
+    <tr><td><b>Form</b></td><td>One book-length page</td><td>One page, about 100 printed</td><td>Short guides and notebooks</td></tr>
+    <tr><td><b>Question</b></td><td>Should we pretrain, and how?</td><td>How do we use many GPUs well?</td><td>How do I adapt a model that exists?</td></tr>
+    <tr><td><b>Starts from</b></td><td>Random weights</td><td>A model and a cluster</td><td>A pretrained model</td></tr>
+    <tr><td><b>Hardware</b></td><td>384 H100s for a month</td><td>Up to 512 GPUs</td><td>One GPU, from 3 GB of memory</td></tr>
+    <tr><td><b>Leaves out</b></td><td>The theory of parallelism</td><td>Data, architecture, post-training</td><td>Pretraining, evaluation</td></tr>
+  </tbody>
+</table>
+</div>
+<figcaption>The 3 GB figure is Unsloth's own claim for its smallest local setup.</figcaption>
+</figure>
+
+<h2>Where they meet</h2>
+
+<h3>The two playbooks are parts of one series</h3>
+<p>Hugging Face describes the Ultra-Scale Playbook as the second part of a trilogy. The first is its FineWeb post on preparing pretraining data. The Ultra-Scale text names what it leaves out, data mixing and architecture choices, and the Smol playbook covers both.</p>
+
+<h3>The Smol playbook sends most readers to fine-tuning</h3>
+<p>Its first test is whether an existing open model, fine-tuned, already does the job. Unsloth's guides are written for running that test.</p>
+
+<h3>Both teach the same post-training methods</h3>
+<p>Unsloth trains through TRL, the Hugging Face library the SmolLM3 team used. Supervised fine-tuning, DPO and GRPO mean the same thing in both places. The Smol playbook explains why each exists and what went wrong when the team used it. Unsloth gives the settings and a notebook.</p>
+
+<h3>Their learning rates differ by ten</h3>
+<p>The SmolLM3 team ran its reasoning stage at 2e-5 while updating every weight. Unsloth starts LoRA at 2e-4. The two are consistent: adapters take a higher rate than full-weight updates, and Unsloth's guide says to go lower for full fine-tuning.</p>
+
+<h2>Which one to read</h2>
+
+<ul>
+  <li><b>You have a task and a dataset.</b> Start with Unsloth's Fine-tuning LLMs Guide and run a notebook.</li>
+  <li><b>Someone has proposed training your own model.</b> Read the first chapter of the Smol playbook and its compute table before the meeting.</li>
+  <li><b>Your multi-GPU jobs run slower than the hardware should allow.</b> Read the Ultra-Scale Playbook.</li>
+  <li><b>Your fine-tune works in the notebook and disappoints in use.</b> Read the Smol playbook's post-training chapters on evaluations and chat templates.</li>
+  <li><b>You want to understand how models get built.</b> Read the Smol playbook front to back and keep the Ultra-Scale Playbook as a reference.</li>
+</ul>
+
+<h2>Limits and what to check</h2>
+
+<div class="cards">
+  <div class="card"><h3>One model, one team</h3><p>The Smol playbook describes a 3B dense model on one cluster. Its numbers may not hold for a 70B model or a mixture-of-experts design.</p></div>
+  <div class="card"><h3>Both playbooks are dated</h3><p>They were written in 2025. Libraries have changed since, and the Smol playbook itself records a framework bug that changed its loss curves.</p></div>
+  <div class="card"><h3>Unsloth's figures are its own</h3><p>The memory and speed numbers come from Unsloth's docs. This page did not check them against outside benchmarks.</p></div>
+  <div class="card"><h3>The docs move</h3><p>Unsloth rewrites its guides as models change. The settings above are what the site said on 16 December 2026.</p></div>
+  <div class="card accent"><h3>Nothing here was rerun</h3><p>This page summarizes three sources. It reproduces none of their experiments.</p></div>
+</div>
+
+<h2>Sources</h2>
+
+<ul>
+  <li>Ben Allal, Tunstall, Tazi, Bakouch, Beeching, Pati&ntilde;o, Fourrier, Frere, Lozhkov, Raffel, von Werra and Wolf. <i>The Smol Training Playbook: The Secrets to Building World-Class LLMs.</i> Hugging Face, 30 October 2025. <a href="https://huggingface.co/spaces/HuggingFaceTB/smol-training-playbook">Read it on Hugging Face</a>. The source for the SmolLM3 compute table, data mixture, parallelism settings and post-training order.</li>
+  <li>Hugging Face nanotron team. <i>The Ultra-Scale Playbook: Training LLMs on GPU Clusters.</i> Early 2025. <a href="https://huggingface.co/spaces/nanotron/ultrascale-playbook">Read it on Hugging Face</a>. The source for the experiment count, the list of techniques and the trilogy note. The page count comes from <a href="https://the-decoder.com/hugging-face-explains-how-train-large-ai-models-in-the-ultra-scale-playbook/">The Decoder's report</a>.</li>
+  <li>Unsloth. <a href="https://unsloth.ai/docs">Documentation</a>, with the <a href="https://unsloth.ai/docs/get-started/fine-tuning-llms-guide">Fine-tuning LLMs Guide</a>, the <a href="https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide">LoRA Hyperparameters Guide</a> and the <a href="https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide">Reinforcement Learning Guide</a>. Retrieved 16 December 2026.</li>
+  <li>AMD. <a href="https://developer.amd.com/playbooks/unsloth-llms-finetuning/">Fine-Tuning LLMs with Unsloth</a>. AMD AI Playbooks, March 2026, last validated October 2026.</li>
+</ul>
+
+<footer>
+  Written December 2026. This page summarizes three sources and reproduces none of their experiments.
+</footer>
+
+</main>
+</body>
+</html>
